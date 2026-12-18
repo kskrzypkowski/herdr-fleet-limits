@@ -66,7 +66,7 @@ sh mods/fleet-limits/switch.test.sh       # hook + collector in a temp HOME: swi
 
 - Built on [**herdr-agent-limits**](https://github.com/mchlkim/herdr-agent-limits) by Michael Kim (MIT). The panel layout, the cell and bar design, the colors and `refresh.svg` come from it. The parts that are new here: the data path (a statusline cache and `collect.sh` per machine over `exec({on})`, instead of calls to the providers' usage endpoints), grouping by machine and account, and the standby rows. That copyright notice is kept in [LICENSE](LICENSE).
 - The pace line follows [**CodexBar**](https://github.com/steipete/CodexBar) by Peter Steinberger (MIT). Only the idea is used; no code is copied.
-- `refresh.svg` is a [Lucide](https://lucide.dev) icon (ISC).
+- `refresh.svg` is a [Lucide](https://lucide.dev) icon (ISC), see [NOTICE](NOTICE).
 
 ## License
 
