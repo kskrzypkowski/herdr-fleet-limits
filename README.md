@@ -1,59 +1,91 @@
-# Fleet Limits
+<p align="center">
+  <img src="docs/banner.png" alt="Fleet Limits: Claude and Codex subscription limits for every machine, in the Herdr sidebar" width="100%">
+</p>
 
-A [Herdr](https://herdr.dev) mod: subscription limits of your coding agents on **every machine Herdr knows**, this computer and each `hc machine ls` machine, in one sidebar panel under the Agents list.
+<p align="center">
+  <a href="https://herdr.dev/mods"><img alt="Herdr mod" src="https://img.shields.io/badge/Herdr-mod-7ecc8c?style=flat-square"></a>
+  <img alt="Claude Code" src="https://img.shields.io/badge/Claude%20Code-5h%20%2F%207d-d97757?style=flat-square">
+  <img alt="Codex" src="https://img.shields.io/badge/Codex-5h%20%2F%207d-444?style=flat-square">
+  <img alt="Local files only" src="https://img.shields.io/badge/network-none-2ea44f?style=flat-square">
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
+</p>
 
-![Fleet Limits](preview.png)
+You run agents on your laptop and on a server or two. Each has its own Claude or Codex subscription, and each subscription has a 5-hour and a weekly limit. **Fleet Limits** puts all of them in one [Herdr](https://herdr.dev) sidebar panel: one section per machine, one line per account, with bars that turn amber and then red as they fill.
 
-- One section per machine, one line per subscription: each Claude account and Codex, with the 5-hour and weekly windows as bars, colored green, amber from 50 %, red from 80 %.
-- Numbers belong to the **account**, not to the machine. An account used on two machines shows its freshest numbers on both. If you switch a machine to another Claude account, each account keeps its own last numbers: the panel shows the signed-in one first and the other as *Standby*, dimmed.
-- Hovering over a line opens a card with the plan (Pro, Max 5x, Team…), the account's e-mail, each window's reset time and a pace line in the style of CodexBar: *On pace*, *Ahead of pace (40 % expected)* or *Runs out in 1h 20m*. The card also shows how many agents use the account and how old the numbers are.
-- It refreshes every 60 s while the window is visible, and when you press ↻. The list scrolls when you make the block small.
+<p align="center">
+  <img src="docs/panel.png" alt="Fleet Limits panel" width="420">
+</p>
 
-## Where the numbers come from
+## Features
 
-Everything is read from local files on each machine. Nothing is fetched from Anthropic or OpenAI, and no credential is read.
+| | |
+|---|---|
+| 🖥️ **Every machine** | This computer and every machine in `hc machine ls`, read over Herdr's own connection. Nothing to install on the servers except a statusline hook. |
+| 👤 **Per account, not per machine** | An account used on two machines shows the same, freshest numbers on both. Switch a machine to another Claude account, and each account keeps its own numbers. |
+| 💤 **Standby accounts** | An account that is not signed in right now stays in the list, dimmed, with its last numbers. That is handy with [Claude Switch](https://github.com/kskrzypkowski/herdr-claude-switch). |
+| 📈 **Pace** | Hover a line: plan, e-mail, reset times, and *On pace*, *Ahead of pace (40 % expected)* or *Runs out in 1h 20m*. |
+| 🔒 **No network, no credentials** | Reads only local files that Claude Code and Codex write themselves. Nothing is sent anywhere. |
+| 🪶 **Small** | `sh` + `jq` on each machine; the panel scrolls when you make it small. |
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph M["each machine"]
+    CC["Claude Code"] -- "statusline JSON (rate_limits)" --> H["statusline.sh<br/>(wraps your statusline)"]
+    H --> C[("~/.cache/herdr-limits/<br/>claude-&lt;account&gt;.json")]
+    X["Codex sessions<br/>~/.codex/sessions"] --> K["collect.sh"]
+    C --> K
+  end
+  K -- "Herdr exec({on}) every 60 s" --> P["Fleet Limits panel"]
+```
 
 | Agent | Source |
 |---|---|
-| Claude Code | The `rate_limits` field Claude Code passes to its [statusline](https://code.claude.com/docs/en/statusline) after every answer (Pro, Max and Team plans). `statusline.sh` wraps your statusline command, saves that field with the profile's `oauthAccount` (id, e-mail, plan) to `~/.cache/herdr-limits/claude-<accountUuid>.json`, and then runs your original statusline with the same input. |
+| Claude Code | The `rate_limits` field Claude Code passes to its [statusline](https://code.claude.com/docs/en/statusline) after every answer (Pro, Max and Team plans). `statusline.sh` wraps your statusline command. It saves that field with the profile's `oauthAccount` (id, e-mail, plan) to `~/.cache/herdr-limits/claude-<accountUuid>.json`, then runs your original statusline with the same input. |
 | Codex | `rate_limits` in the `token_count` events of `~/.codex/sessions/**/rollout-*.jsonl`, from the newest sessions of the last 8 days. |
 
-`collect.sh` runs on each machine through Herdr's `exec({on})` with `sh` and `jq`, and prints one JSON array. The panel merges what all machines report.
+Claude's numbers update when a Claude Code session answers. A machine where no session has answered since the hook was installed shows the account with "no numbers yet".
 
-Claude's numbers update only when a Claude Code session answers. A machine where no session has answered since the hook was installed shows the account with "no numbers yet".
-
-## Install
+## Quick start
 
 Requirements on every machine: `sh`, `jq`, and `python3` for the hook installer.
 
-1. Copy the mod and check it:
+**1. The panel** (on the computer running Herdr):
 
-   ```sh
-   cp -R mods/fleet-limits ~/.config/herdr-app/mods/
-   herdr-app check ~/.config/herdr-app/mods/fleet-limits
-   ```
+```sh
+git clone https://github.com/kskrzypkowski/herdr-fleet-limits
+cp -R herdr-fleet-limits/mods/fleet-limits ~/.config/herdr-app/mods/
+herdr-app check ~/.config/herdr-app/mods/fleet-limits
+```
 
-2. Put it under the Agents list in your layout. Herdr's own layouts are read-only, so clone yours first if you use one of them, then add this block after the `agents` block:
+**2. Put it under the Agents list** in your layout. Herdr's shipped layouts are read-only, so clone yours first if you use one of them, then add this block after the `agents` block:
 
-   ```sh
-   herdr-app do layout.clone '{"name":"main","as":"my-layout"}'   # skip if your layout is already your own
-   ```
+```sh
+herdr-app do layout.clone '{"name":"main","as":"my-layout"}'   # skip if your layout is already your own
+```
 
-   ```json
-   { "id": "fleet-limits", "type": "block", "content": { "mod": "fleet-limits" }, "size": { "px": 180 } }
-   ```
+```json
+{ "id": "fleet-limits", "type": "block", "content": { "mod": "fleet-limits" }, "size": { "px": 180 } }
+```
 
-3. Install the Claude statusline hook **on each machine** that runs Claude Code, from a clone of this repo there:
+**3. The statusline hook**, on each machine that runs Claude Code, from a clone of this repo there:
 
-   ```sh
-   python3 install-hook.py
-   ```
+```sh
+python3 install-hook.py            # --remove puts your old statusline back
+```
 
-   It copies `statusline.sh` to `~/.local/share/herdr-limits/`, backs up `~/.claude/settings.json`, and changes `statusLine.command` to `sh ~/.local/share/herdr-limits/statusline.sh <your old command>`. Running it again changes nothing. `python3 install-hook.py --remove` puts the old command back. For a profile in `CLAUDE_CONFIG_DIR`, run it with that variable set.
-
-   Claude Code reads `statusLine` when a session starts, so sessions that are already running keep the old command until you restart them.
+It copies `statusline.sh` to `~/.local/share/herdr-limits/` and backs up `~/.claude/settings.json`. Then it changes `statusLine.command` to `sh ~/.local/share/herdr-limits/statusline.sh <your old command>`, so your current statusline keeps working. Running it again changes nothing. For a profile in `CLAUDE_CONFIG_DIR`, run it with that variable set. Sessions that are already running keep the old statusline until you restart them.
 
 Codex needs nothing: its session logs are read as they are.
+
+## Pairs well with Claude Switch
+
+[**Claude Switch**](https://github.com/kskrzypkowski/herdr-claude-switch) moves a server to your backup Claude account when the main one hits its limit, and back when it resets. Fleet Limits shows both accounts: the active one on top, the standby one dimmed. Claude Switch also reads this mod's cache for the active account's numbers.
+
+<p align="center">
+  <img src="docs/sidebar.png" alt="Fleet Limits and Claude Switch in the Herdr sidebar" width="360">
+</p>
 
 ## Tests
 
@@ -64,7 +96,7 @@ sh mods/fleet-limits/switch.test.sh       # hook + collector in a temp HOME: swi
 
 ## Credits
 
-- Built on [**herdr-agent-limits**](https://github.com/mchlkim/herdr-agent-limits) by Michael Kim (MIT). The panel layout, the cell and bar design, the colors and `refresh.svg` come from it. The parts that are new here: the data path (a statusline cache and `collect.sh` per machine over `exec({on})`, instead of calls to the providers' usage endpoints), grouping by machine and account, and the standby rows. That copyright notice is kept in [LICENSE](LICENSE).
+- Built on [**herdr-agent-limits**](https://github.com/mchlkim/herdr-agent-limits) by Michael Kim (MIT). The panel layout, the cell and bar design, the colors and `refresh.svg` come from it. New here: the data path, grouping by machine and account, and the standby rows. The data path is a statusline cache and `collect.sh` per machine over `exec({on})`, instead of calls to the providers' usage endpoints. That copyright notice is kept in [LICENSE](LICENSE).
 - The pace line follows [**CodexBar**](https://github.com/steipete/CodexBar) by Peter Steinberger (MIT). Only the idea is used; no code is copied.
 - `refresh.svg` is a [Lucide](https://lucide.dev) icon (ISC), see [NOTICE](NOTICE).
 
